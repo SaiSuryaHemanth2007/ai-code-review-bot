@@ -155,10 +155,6 @@ Code to review:
                 "Gemini response received."
             )
 
-            logger.info(
-                "Original Gemini Response:\n%s",
-                content,
-            )
 
             cleaned = content
 
@@ -179,10 +175,6 @@ Code to review:
             if start != -1 and end != -1:
                 cleaned = cleaned[start:end + 1]
 
-            logger.info(
-                "Cleaned Gemini Response:\n%s",
-                cleaned,
-            )
 
             review_data = json.loads(cleaned)
 

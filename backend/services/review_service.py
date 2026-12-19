@@ -139,8 +139,8 @@ class ReviewService:
         }
     
     def _normalize_issue(self, issue: dict, filename: str) -> dict:
-        if not issue.get("file"):
-            issue["file"] = filename
+        # The provider sees one patch, so its claimed file path is not authoritative.
+        issue["file"] = filename
 
         issue["severity"] = (
             issue.get("severity", "LOW").upper()
@@ -291,6 +291,7 @@ class ReviewService:
         ai_failures = 0
 
         review_tasks = []
+        files_unavailable = 0
 
         severity_count = {
             "CRITICAL": 0,
@@ -324,10 +325,9 @@ class ReviewService:
                 continue
 
             if not patch:
-                logger.info(
-                    "Skipping %s (no patch)",
-                    filename,
-                )
+                files_unavailable += 1
+                summaries.append(f"## {filename}\nReview unavailable: GitHub returned no patch.")
+                logger.info("No patch available for %s", filename)
                 continue
 
             language = LANGUAGE_MAP.get(
@@ -383,7 +383,7 @@ class ReviewService:
                     ):
 
                         issue = self._normalize_issue(
-                            issue,
+                            dict(issue),
                             filename,
                         )
 
@@ -430,22 +430,10 @@ class ReviewService:
                         patch = file.get("patch", "")
                         break
 
-                if patch:
-
-                    changed_lines = diff_mapper.extract_changed_lines(
-                        patch
-                    )
-
-                    if changed_lines:
-
-                        if issue["line"] not in changed_lines:
-
-                            issue["line"] = min(
-                                changed_lines,
-                                key=lambda x: abs(
-                                    x - issue["line"]
-                                ),
-                            )
+                # Never relocate a model finding to an unrelated changed line.
+                if not patch or issue["line"] not in diff_mapper.extract_changed_lines(patch):
+                    logger.info("Skipping inline comment outside changed lines.")
+                    continue
 
                 print("=" * 60)
                 print(f"Posting comment -> File: {issue['file']}")
@@ -485,7 +473,8 @@ class ReviewService:
             "review_duration_seconds": review_duration,
             "files_reviewed": files_reviewed,
             "files_attempted": files_attempted,
-            "files_skipped": len(files) - files_attempted,
+            "files_skipped": len(files) - files_attempted - files_unavailable,
+            "files_unavailable": files_unavailable,
             "ai_requests": cache_stats["cache_misses"],
             "ai_failures": ai_failures,
 
@@ -519,12 +508,12 @@ class ReviewService:
         )
 
 
-        complete = files_attempted > 0 and files_reviewed == files_attempted and ai_failures == 0
+        complete = files_attempted > 0 and files_reviewed == files_attempted and ai_failures == 0 and files_unavailable == 0
         score = quality["score"]
 
         if not complete:
             quality = None
-            verdict = "⚠️ Review incomplete" if files_attempted else "⚠️ No eligible files reviewed"
+            verdict = "⚠️ Review incomplete" if files_attempted or files_unavailable else "⚠️ No eligible files reviewed"
         elif score >= 90:
             verdict = "🌟 Excellent"
 
@@ -552,6 +541,8 @@ Files Reviewed: {files_reviewed} / {files_attempted} attempted
 Review Failures: {ai_failures}
 
 Files Skipped: {statistics["files_skipped"]}
+
+Eligible Files Without Patch: {files_unavailable}
 
 Issues Found: {total_issues}
 
@@ -602,7 +593,7 @@ Cache Size: {cache_stats["cache_size"]}
             for recommendation in recommendations.recommendations:
                 report += f"- {recommendation}\n"
         else:
-            report += "- Do not interpret missing findings as a clean review. Restore provider access and retry.\n"
+            report += "- Do not interpret missing findings as a clean review. Check provider access and patch availability, then retry.\n"
             recommendations.recommendations = ["Review coverage incomplete; retry before relying on findings."]
 
         report += "\n---\n\n## File Reviews\n\n"

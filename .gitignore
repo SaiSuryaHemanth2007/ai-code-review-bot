@@ -14,3 +14,4 @@ backend/data/*.db
 build/
 dist/
 evaluation/reports/live_findings.json
+evaluation/dataset/sources/

@@ -187,3 +187,17 @@ def test_failed_and_legacy_entries_are_not_reused(tmp_path, monkeypatch):
     good = {"success": True, "issues": [], "summary": "Reviewed"}
     store_review(key, good)
     assert get_cached_review(key) == good
+
+
+def test_malformed_success_is_never_cached(tmp_path, monkeypatch):
+    from backend.utils import review_cache
+    from backend.utils.cache_db import CacheDatabase
+
+    db = CacheDatabase(tmp_path / "cache.db")
+    monkeypatch.setattr(review_cache, "cache_db", db)
+    key = generate_cache_key("+print(1)", "Python")
+    invalid = {"success": True, "summary": "Reviewed", "issues": [{}]}
+    store_review(key, invalid)
+    assert db.get_review(key) is None
+    db.store_review(key, invalid)
+    assert get_cached_review(key) is None

@@ -194,10 +194,6 @@ class GroqService:
             content = response.choices[0].message.content.strip()
 
             logger.info("Groq response received.")
-            logger.info(
-                "Original AI Response:\n%s",
-                content,
-            )
 
             cleaned = content.strip()
 
@@ -218,10 +214,6 @@ class GroqService:
             if start != -1 and end != -1:
                 cleaned = cleaned[start:end + 1]
 
-            logger.info(
-                "Cleaned AI Response:\n%s",
-                cleaned,
-            )
 
             review = json.loads(cleaned)
 
@@ -260,7 +252,7 @@ class GroqService:
 
             return self._error_response(
                 "INVALID_JSON",
-                content,
+                "Groq returned invalid JSON.",
             )
 
         except Exception:

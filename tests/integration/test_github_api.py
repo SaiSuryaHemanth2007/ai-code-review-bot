@@ -263,6 +263,7 @@ def test_review_pull_request():
             "files_reviewed": 2,
             "files_attempted": 2,
             "files_skipped": 0,
+            "files_unavailable": 0,
             "ai_requests": 2,
             "ai_failures": 0,
             "cache_hits": 0,

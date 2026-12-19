@@ -5,6 +5,7 @@ Routes AI review requests to the configured provider.
 """
 
 from backend.core.logger import logger
+from backend.utils.review_validation import is_reusable_review
 from backend.prompts.review_prompt import INLINE_REVIEW_PROMPT
 from backend.services.providers.gemini_provider import (
     gemini_provider,
@@ -142,9 +143,7 @@ class AIService:
                 provider.provider_name
             )
 
-            if review.get("success") is True and isinstance(review.get("issues"), list) and all(
-                isinstance(issue, dict) for issue in review["issues"]
-            ):
+            if is_reusable_review(review):
 
                 logger.info(
                     "Provider succeeded: %s",

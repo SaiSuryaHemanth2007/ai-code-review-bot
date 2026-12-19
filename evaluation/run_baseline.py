@@ -19,6 +19,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 
 from backend.services.ai_service import ai_service
+from backend.utils.review_validation import is_reusable_review
 
 from evaluation.evaluator import (
     evaluate,
@@ -85,12 +86,7 @@ def run_ai_reviews() -> list[dict]:
             language,
         )
 
-        if (
-            not isinstance(result, dict)
-            or result.get("success") is not True
-            or not isinstance(result.get("issues"), list)
-            or not all(isinstance(issue, dict) for issue in result["issues"])
-        ):
+        if not is_reusable_review(result):
             raise RuntimeError(
                 f"Live benchmark incomplete: review failed for {filename}; "
                 "no new score or findings artifact will be produced."
@@ -120,10 +116,7 @@ def run_ai_reviews() -> list[dict]:
 
             finding = dict(issue)
 
-            finding["file"] = (
-                finding.get("file")
-                or filename
-            )
+            finding["file"] = filename
 
             findings.append(finding)
 

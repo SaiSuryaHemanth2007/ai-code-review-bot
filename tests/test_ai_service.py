@@ -419,3 +419,13 @@ def test_success_with_invalid_issues_falls_back():
     result = service.review_code("print(1)", "Python")
     assert result["success"] is True
     assert result["provider"] == "Fallback"
+
+
+def test_malformed_finding_falls_back_instead_of_scoring():
+    service = AIService()
+    broken = create_provider(review={
+        "success": True, "summary": "Reviewed", "issues": [{"severity": "BOGUS", "comment": "Invalid"}]
+    })
+    fallback = create_provider(name="Fallback")
+    service.providers = [broken, fallback]
+    assert service.review_code("print(1)", "Python")["provider"] == "Fallback"

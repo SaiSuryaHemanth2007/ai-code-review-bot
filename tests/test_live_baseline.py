@@ -10,7 +10,7 @@ def test_live_benchmark_does_not_score_or_save_partial_reviews():
         ("first.py", "Python", "print(1)"),
         ("second.py", "Python", "print(2)"),
     ]), patch.object(run_baseline.ai_service, "review_code", side_effect=[
-        {"success": True, "issues": []},
+        {"success": True, "summary": "Reviewed", "issues": []},
         {"success": False, "issues": []},
     ]), patch.object(run_baseline, "load_ground_truth", return_value=[]), patch(
         "sys.argv", ["run_baseline", "--source-dir", "synthetic"]

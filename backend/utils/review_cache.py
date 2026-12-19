@@ -8,19 +8,11 @@ import json
 from backend.core.logger import logger
 from backend.core.settings import settings
 
-# Bump whenever review prompts, rules, or response validation change.
-REVIEW_POLICY_VERSION = "2-source-trust-and-success-only"
-
-
-def is_reusable_review(review):
-    """Only explicitly successful, structurally valid findings are reusable."""
-    return (
-        isinstance(review, dict)
-        and review.get("success") is True
-        and isinstance(review.get("issues"), list)
-        and all(isinstance(issue, dict) for issue in review["issues"])
-    )
 from backend.utils.cache_db import cache_db
+from backend.utils.review_validation import is_reusable_review
+
+# Bump whenever review prompts, rules, or response validation change.
+REVIEW_POLICY_VERSION = "3-validated-findings"
 
 cache_hits = 0
 cache_misses = 0
