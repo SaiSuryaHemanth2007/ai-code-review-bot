@@ -20,3 +20,25 @@ A sample replay: use the committed baseline_findings.json as the CLI input; the 
 
 
 A live run aborts if any benchmark file cannot be reviewed; it does not produce a new score or overwrite the previous live artifact. Check the command's exit status and artifact timestamp. The live findings and local benchmark source directory are excluded from Docker build context; do not share these artifacts without authorization.
+
+## Independent benchmark and matching improvements
+
+Use `ai-review-eval evaluate --ground-truth ground_truth.json --findings findings.json --json` for an independent, authorized dataset. Case IDs must be unique and every case must declare its expected boolean label. The matcher now uses stable one-to-one maximum-cardinality assignments rather than order-dependent greedy selection. This corrects ambiguous assignment errors without changing similarity thresholds or the saved findings. The 21-case replay retains its prior 7 true positives, 5 false positives and 4 false negatives; model accuracy improvement is not demonstrated by this change. A separately labeled, executable-source-free holdout and live provider runs are needed to measure accuracy changes.
+
+## Installation on Windows and Linux
+
+Python 3.12 or newer is required. From the project checkout:
+
+Windows PowerShell:
+
+    py -3.12 -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install .
+    .\.venv\Scripts\ai-review-eval.exe evaluate --json
+
+Linux/macOS:
+
+    python3 -m venv .venv
+    .venv/bin/python -m pip install .
+    .venv/bin/ai-review-eval evaluate --json
+
+The evaluator has no runtime dependencies or credentials. For independent package tests install the wheel or the source archive from a release into a clean virtual environment and execute the CLI outside the checkout. CI verifies these on Linux; external Windows verification is welcome.

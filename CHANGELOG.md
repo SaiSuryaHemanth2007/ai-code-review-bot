@@ -1,6 +1,7 @@
 # Changelog
 
-## Unreleased (proposed v1.1.0)
+## 1.1.0 (release candidate; not yet published)
+- Improve evaluation matching reproducibility, support independently supplied ground truth, and verify both wheel and source distribution.
 - Require a separate API bearer token, enforce webhook signatures in debug mode and fail closed when repository configuration is missing.
 - Pin the tested Gemini SDK version, update four vulnerable dependencies identified by CI, add dependency vulnerability auditing and exclude local secret/database sidecar files.
 - Complete MIT license; reject malformed findings, protect raw provider responses, and report missing patches as incomplete.

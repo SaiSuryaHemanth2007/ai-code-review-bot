@@ -11,13 +11,13 @@ the application's lifecycle.
 
 APP_NAME = "AI Code Review Bot"
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 
 APP_DESCRIPTION = (
     "AI-powered GitHub Pull Request Review Bot"
 )
 
-DEBUG = True
+DEBUG = False
 
 
 # ==========================================================
