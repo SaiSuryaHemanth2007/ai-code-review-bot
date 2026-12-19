@@ -353,3 +353,14 @@ def test_start_review_handles_job_creation_failure():
     assert data["success"] is False
     assert data["error"] == "HTTP Error"
     assert data["message"] == "Failed to create review job."
+
+def test_review_endpoint_reports_provider_unavailability_without_score():
+    with patch("backend.api.routes.review.review_service.review", return_value={
+        "success": False, "error": "NO_HEALTHY_PROVIDER",
+        "summary": "No AI provider is configured or available.", "issues": [],
+    }):
+        response = client.post("/api/v1/review", json={"code": "print(1)", "language": "Python"})
+    assert response.status_code == 503
+    assert response.json()["success"] is False
+    assert "No AI provider" in response.json()["message"]
+    assert "review" not in response.json()

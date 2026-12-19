@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-code-review-bot-evaluation"
+version = "1.1.0.dev0"
+description = "Offline evaluation CLI for AI Code Review Bot"
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/SaiSuryaHemanth2007/ai-code-review-bot"
+
+[project.scripts]
+ai-review-eval = "evaluation.cli:main"
+
+[tool.setuptools]
+packages = ["evaluation", "evaluation.dataset", "evaluation.reports"]
+
+[tool.setuptools.package-data]
+"evaluation.dataset" = ["ground_truth.json"]
+"evaluation.reports" = ["baseline_findings.json"]

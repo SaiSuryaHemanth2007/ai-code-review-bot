@@ -148,3 +148,16 @@ async def test_verify_signature_uses_request_body():
 
     assert result is True
     request.body.assert_awaited_once()
+
+@pytest.mark.anyio
+async def test_verification_rejects_tampered_body():
+    secret = "test-secret"
+    original = b'{"action":"opened"}'
+    signature = "sha256=" + hmac.new(secret.encode(), original, hashlib.sha256).hexdigest()
+    request = MagicMock()
+    request.headers.get.return_value = signature
+    request.body = AsyncMock(return_value=b'{"action":"synchronize"}')
+    with patch("backend.core.webhook_security.settings.GITHUB_WEBHOOK_SECRET", secret):
+        with pytest.raises(HTTPException) as exc:
+            await WebhookSecurity.verify_signature(request)
+    assert exc.value.status_code == 401

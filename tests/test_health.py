@@ -15,4 +15,4 @@ def test_health_endpoint():
     assert data["status"] == "healthy"
     assert "version" in data
     assert "services" in data
-    assert data["services"]["groq"] is True
+    assert isinstance(data["services"]["groq"], bool)

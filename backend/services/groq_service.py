@@ -27,10 +27,11 @@ CONFIDENCE_MAP = {
 class GroqService:
     """Service for interacting with the Groq API."""
 
-    def __init__(self):
-        self.client = Groq(api_key=settings.GROQ_API_KEY)
+    def __init__(self, api_key: str | None = None):
+        key = settings.GROQ_API_KEY if api_key is None else api_key
+        self.client = Groq(api_key=key) if key else None
 
-        prompt_path = Path("backend/prompts/review_prompt.txt")
+        prompt_path = Path(__file__).resolve().parents[1] / "prompts" / "review_prompt.txt"
         self.review_prompt = prompt_path.read_text(
             encoding="utf-8"
         )
@@ -89,6 +90,11 @@ class GroqService:
         """
         Send code to Groq and return a parsed JSON review.
         """
+
+        if self.client is None:
+            return self._error_response(
+                "NOT_CONFIGURED", "Groq API key is not configured."
+            )
 
         logger.info(
             "Generating AI review using Groq..."
@@ -188,10 +194,6 @@ class GroqService:
             content = response.choices[0].message.content.strip()
 
             logger.info("Groq response received.")
-            logger.info(
-                "Original AI Response:\n%s",
-                content,
-            )
 
             cleaned = content.strip()
 
@@ -212,10 +214,6 @@ class GroqService:
             if start != -1 and end != -1:
                 cleaned = cleaned[start:end + 1]
 
-            logger.info(
-                "Cleaned AI Response:\n%s",
-                cleaned,
-            )
 
             review = json.loads(cleaned)
 
@@ -254,7 +252,7 @@ class GroqService:
 
             return self._error_response(
                 "INVALID_JSON",
-                content,
+                "Groq returned invalid JSON.",
             )
 
         except Exception:

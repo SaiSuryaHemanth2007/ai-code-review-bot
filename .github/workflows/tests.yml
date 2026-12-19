@@ -2,33 +2,57 @@ name: AI Code Review Bot CI
 
 on:
   push:
-    branches:
-      - main
-      - feature/*
+    branches: [main, "feature/**"]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+
+permissions:
+  contents: read
 
 jobs:
   test:
-
     runs-on: ubuntu-latest
-
     steps:
-
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements.txt pytest-cov trio
+      - run: python -m pytest tests/ --cov=backend --cov-report=term-missing
+      - name: Webhook tests with a configured repository
+        env:
+          GITHUB_OWNER: configured-owner
+          GITHUB_REPOSITORY: configured-repo
+        run: python -m pytest tests/test_webhook_service.py
+      - run: python -m pip wheel --no-deps . -w /tmp/review-wheel
+      - run: python -m pip install --no-deps /tmp/review-wheel/*.whl
+      - run: cd /tmp && ai-review-eval evaluate --json
 
-      - name: Install Dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
 
-      - name: Run Tests
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify credential-free Docker Compose
         run: |
-          python -m pytest tests/
+          cp .env.example .env
+          mkdir -p evaluation/dataset/sources
+          echo synthetic-private-artifact > evaluation/reports/live_findings.json
+          echo synthetic-private-source > evaluation/dataset/sources/sentinel.txt
+          docker compose up -d --build
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/v1/health; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/api/v1/health
+          docker compose exec -T review-bot sh -c 'test ! -e /app/evaluation/reports/live_findings.json && test ! -e /app/evaluation/dataset/sources/sentinel.txt'
+          status=$(curl -sS -o /tmp/review-error.json -w '%{http_code}' -H 'Content-Type: application/json' -d '{"code":"print(1)","language":"Python"}' http://127.0.0.1:8000/api/v1/review)
+          test "$status" = 503
+          python -c 'import json; assert json.load(open("/tmp/review-error.json"))["success"] is False'
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs
+      - name: Cleanup
+        if: always()
+        run: docker compose down -v

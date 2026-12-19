@@ -3,9 +3,16 @@ Persistent review cache backed by SQLite.
 """
 
 import hashlib
+import json
 
 from backend.core.logger import logger
+from backend.core.settings import settings
+
 from backend.utils.cache_db import cache_db
+from backend.utils.review_validation import is_reusable_review
+
+# Bump whenever review prompts, rules, or response validation change.
+REVIEW_POLICY_VERSION = "3-validated-findings"
 
 cache_hits = 0
 cache_misses = 0
@@ -20,7 +27,15 @@ def generate_cache_key(
     and programming language.
     """
 
-    content = f"{language}:{patch}"
+    content = json.dumps([
+        REVIEW_POLICY_VERSION,
+        settings.GITHUB_OWNER,
+        settings.GITHUB_REPOSITORY,
+        settings.GROQ_MODEL,
+        settings.GEMINI_MODEL,
+        language,
+        patch,
+    ], ensure_ascii=False)
 
     return hashlib.sha256(
         content.encode("utf-8")
@@ -40,7 +55,7 @@ def get_cached_review(cache_key: str):
 
     review = cache_db.get_review(cache_key)
 
-    if review is None:
+    if not is_reusable_review(review):
 
         cache_misses += 1
 
@@ -68,6 +83,9 @@ def store_review(
     """
     Store a review in the cache.
     """
+
+    if not is_reusable_review(review):
+        return
 
     cache_db.store_review(
         cache_key,

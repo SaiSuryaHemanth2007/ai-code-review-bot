@@ -191,7 +191,7 @@ def test_review_pull_request_skips_unsupported_files():
 
     assert result["statistics"]["files_reviewed"] == 1
 
-def test_review_pull_request_skips_files_without_patch():
+def test_review_pull_request_marks_missing_patch_incomplete():
     service = ReviewService()
 
     files = [
@@ -232,6 +232,11 @@ def test_review_pull_request_skips_files_without_patch():
     )
 
     assert result["statistics"]["files_reviewed"] == 1
+
+    assert result["success"] is False
+    assert result["quality"] is None
+    assert result["statistics"]["files_unavailable"] == 1
+    assert "GitHub returned no patch" in result["summary"]
 
 def test_review_pull_request_skips_ignored_files():
     service = ReviewService()
@@ -359,7 +364,12 @@ def test_review_pull_request_counts_ai_failures():
         result = service.review_pull_request(1)
 
     assert result["statistics"]["ai_failures"] == 1
-    assert result["statistics"]["files_reviewed"] == 1
+    assert result["statistics"]["files_reviewed"] == 0
+    assert result["statistics"]["files_attempted"] == 1
+    assert result["success"] is False
+    assert result["quality"] is None
+    assert "Review incomplete" in result["verdict"]
+    assert "Review failed:" in result["summary"]
 
 def test_review_pull_request_processes_ai_issues_and_calculates_quality():
     service = ReviewService()
@@ -695,7 +705,12 @@ def test_review_pull_request_handles_file_review_exception():
         result = service.review_pull_request(1)
 
     assert result["statistics"]["ai_failures"] == 1
-    assert result["statistics"]["files_reviewed"] == 1
+    assert result["statistics"]["files_reviewed"] == 0
+    assert result["statistics"]["files_attempted"] == 1
+    assert result["success"] is False
+    assert result["quality"] is None
+    assert "Review incomplete" in result["verdict"]
+    assert "Review failed:" in result["summary"]
 
 
 def test_review_pull_request_skips_invalid_inline_issue():
@@ -718,7 +733,7 @@ def test_review_pull_request_skips_invalid_inline_issue():
         "issues": [
             {
                 "file": "main.py",
-                "line": 0,
+                "line": None,
                 "severity": "HIGH",
                 "category": "Security",
                 "confidence": 90,
@@ -1018,3 +1033,97 @@ def test_review_pull_request_returns_needs_improvement_verdict():
         result = service.review_pull_request(1)
 
     assert result["verdict"] == "❌ Changes Required"
+
+def test_cached_failure_is_retried_and_recovered_review_is_saved():
+    service = ReviewService()
+    failed = {"success": False, "error": "NO_HEALTHY_PROVIDER", "issues": []}
+    recovered = {"success": True, "summary": "Reviewed", "issues": []}
+    with patch(
+        "backend.services.review_service.get_cached_review", return_value=failed
+    ), patch(
+        "backend.services.review_service.ai_service.review_code", side_effect=[failed, recovered]
+    ) as provider, patch("backend.services.review_service.store_review") as store:
+        assert service.review_file("main.py", "+print(1)", "Python")["review"] == failed
+        store.assert_not_called()
+        assert service.review_file("main.py", "+print(1)", "Python")["review"] == recovered
+        assert provider.call_count == 2
+        store.assert_called_once()
+
+
+def test_partial_review_is_not_scored_or_saved():
+    service = ReviewService()
+    files = [
+        {"filename": "ok.py", "patch": "+print(1)"},
+        {"filename": "failed.py", "patch": "+print(2)"},
+    ]
+
+    def review(filename, patch, language):
+        return {"filename": filename, "review": {
+            "success": filename == "ok.py",
+            "summary": "Reviewed" if filename == "ok.py" else "Provider unavailable",
+            "issues": [],
+        }}
+
+    with patch("backend.services.review_service.github_service.get_pull_request_files", return_value=files), patch.object(
+        service, "review_file", side_effect=review
+    ), patch("backend.services.review_service.history_service.save_review") as save, patch(
+        "backend.services.review_service.github_service.upsert_pull_request_comment"
+    ) as comment:
+        result = service.review_pull_request(42)
+    assert result["success"] is False
+    assert result["quality"] is None
+    assert result["statistics"]["files_reviewed"] == 1
+    assert result["statistics"]["files_attempted"] == 2
+    assert "Quality Score: Not available" in result["summary"]
+    assert "Provider unavailable" in result["summary"]
+    assert "Excellent" not in result["summary"]
+    save.assert_not_called()
+    comment.assert_called_once()
+    assert "Review incomplete" in comment.call_args.args[1]
+
+
+def test_no_eligible_files_are_not_scored_or_saved():
+    with patch("backend.services.review_service.github_service.get_pull_request_files", return_value=[
+        {"filename": "README.md", "patch": "+text"}
+    ]), patch("backend.services.review_service.history_service.save_review") as save:
+        result = ReviewService().review_pull_request(42)
+    assert result["success"] is False
+    assert result["quality"] is None
+    assert result["statistics"]["files_reviewed"] == 0
+    assert result["statistics"]["files_skipped"] == 1
+    assert "No eligible files" in result["verdict"]
+    save.assert_not_called()
+
+
+def test_review_uses_actual_filename_and_keeps_nullable_suggestion():
+    service = ReviewService()
+    issue = {
+        "file": "other.py", "line": 2, "severity": "HIGH",
+        "comment": "Potential problem.", "suggestion": None,
+    }
+    review = {"success": True, "summary": "Reviewed", "issues": [issue]}
+    with patch("backend.services.review_service.github_service.get_pull_request_files", return_value=[
+        {"filename": "actual.py", "patch": "@@ -1,2 +1,2 @@\n old\n-old2\n+new2"}
+    ]), patch.object(service, "review_file", return_value={"filename": "actual.py", "review": review}), patch(
+        "backend.services.review_service.github_service.create_inline_review_comment"
+    ) as inline:
+        result = service.review_pull_request(42)
+    assert result["success"] is True
+    assert result["issues"][0]["file"] == "actual.py"
+    assert result["issues"][0]["suggestion"] is None
+    assert issue["file"] == "other.py"
+    assert inline.call_args.kwargs["file_path"] == "actual.py"
+
+
+def test_outside_diff_finding_not_relocated():
+    service = ReviewService()
+    issue = {"line": 90, "severity": "LOW", "comment": "Potential problem."}
+    review = {"success": True, "summary": "Reviewed", "issues": [issue]}
+    with patch("backend.services.review_service.github_service.get_pull_request_files", return_value=[
+        {"filename": "actual.py", "patch": "@@ -1 +1 @@\n-old\n+new"}
+    ]), patch.object(service, "review_file", return_value={"filename": "actual.py", "review": review}), patch(
+        "backend.services.review_service.github_service.create_inline_review_comment"
+    ) as inline:
+        result = service.review_pull_request(42)
+    assert result["issues"][0]["line"] == 90
+    inline.assert_not_called()

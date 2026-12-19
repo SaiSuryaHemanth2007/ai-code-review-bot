@@ -15,7 +15,7 @@ class DuplicateDetector:
     issue.get("file", ""),
     issue.get("severity", "").upper(),
     issue.get("comment", "").strip().lower(),
-    issue.get("suggestion", "").strip().lower(),
+    (issue.get("suggestion") or "").strip().lower(),
 )
 
             grouped[key].append(issue)

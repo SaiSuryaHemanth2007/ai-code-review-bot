@@ -8,3 +8,10 @@ Thumbs.db
 backend/data/*.db
 *.db
 .coverage
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+evaluation/reports/live_findings.json
+evaluation/dataset/sources/

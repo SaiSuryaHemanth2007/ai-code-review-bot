@@ -20,6 +20,7 @@ from backend.schemas.review_response import (
 from backend.services.review_service import review_service
 
 from backend.utils.quality_score import QualityScore
+from backend.utils.review_validation import is_reusable_review
 
 router = APIRouter()
 
@@ -46,6 +47,13 @@ async def review_code(
             request.code,
             request.language,
         )
+
+        if not is_reusable_review(ai_review):
+            detail = ai_review.get("summary") if isinstance(ai_review, dict) and ai_review.get("success") is False else None
+            raise HTTPException(
+                status_code=503,
+                detail=detail if isinstance(detail, str) and detail else "AI review unavailable or invalid.",
+            )
 
         issues = ai_review.get("issues", [])
 
@@ -96,6 +104,9 @@ async def review_code(
                 ],
             ),
         )
+
+    except HTTPException:
+        raise
 
     except Exception:
 

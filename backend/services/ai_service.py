@@ -5,6 +5,7 @@ Routes AI review requests to the configured provider.
 """
 
 from backend.core.logger import logger
+from backend.utils.review_validation import is_reusable_review
 from backend.prompts.review_prompt import INLINE_REVIEW_PROMPT
 from backend.services.providers.gemini_provider import (
     gemini_provider,
@@ -42,9 +43,19 @@ class AIService:
         Return a standardized AI service error response.
         """
 
+        summaries = {
+            "NO_PROVIDER_AVAILABLE": "No AI provider is available. Configure Groq or Gemini.",
+            "NO_HEALTHY_PROVIDER": (
+                "No AI provider is configured or available. "
+                "Check GROQ_API_KEY or GEMINI_API_KEY and provider health."
+            ),
+            "PROVIDER_EXCEPTION": "The AI provider could not complete the review.",
+            "INVALID_RESPONSE": "The AI provider returned an invalid review.",
+        }
         response = {
             "success": False,
             "error": error,
+            "summary": summaries.get(error, "AI review failed."),
             "issues": [],
         }
 
@@ -132,7 +143,7 @@ class AIService:
                 provider.provider_name
             )
 
-            if review.get("success"):
+            if is_reusable_review(review):
 
                 logger.info(
                     "Provider succeeded: %s",
@@ -140,6 +151,11 @@ class AIService:
                 )
 
                 return review
+
+            if review.get("success") is not False:
+                review = self._error_response("INVALID_RESPONSE", provider.provider_name)
+            if not review.get("summary"):
+                review["summary"] = "AI review failed; check provider configuration and availability."
 
             logger.warning(
                 "%s failed (%s)",
