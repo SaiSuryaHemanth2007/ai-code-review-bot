@@ -17,3 +17,6 @@ Replay on 2026-12-19:
 These are detection metrics for one small historical synthetic benchmark; not software test coverage or a claim of real-world accuracy. False positives and missed findings make human review necessary. The original benchmark source files are not committed, so live reruns require the authorized four source files. Use `python evaluation/run_baseline.py --source-dir /path/to/authorized/sources` with provider credentials; output is saved separately as live_findings.json (ignored by Git).
 
 A sample replay: use the committed baseline_findings.json as the CLI input; the report lists detected, missed and false-positive findings with categories and severity. Never execute included or supplied review data.
+
+
+A live run aborts if any benchmark file cannot be reviewed; it does not produce a new score or overwrite the previous live artifact. Check the command's exit status and artifact timestamp. The live findings and local benchmark source directory are excluded from Docker build context; do not share these artifacts without authorization.

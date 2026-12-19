@@ -20,7 +20,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from backend.services.ai_service import ai_service
 
-from evaluator import (
+from evaluation.evaluator import (
     evaluate,
     load_ground_truth,
     print_report,
@@ -85,12 +85,16 @@ def run_ai_reviews() -> list[dict]:
             language,
         )
 
-        if not isinstance(result, dict):
-            print(
-                "WARNING: AI service returned "
-                "an invalid response."
+        if (
+            not isinstance(result, dict)
+            or result.get("success") is not True
+            or not isinstance(result.get("issues"), list)
+            or not all(isinstance(issue, dict) for issue in result["issues"])
+        ):
+            raise RuntimeError(
+                f"Live benchmark incomplete: review failed for {filename}; "
+                "no new score or findings artifact will be produced."
             )
-            continue
 
         print(
             "Provider:",
@@ -177,13 +181,12 @@ def main() -> None:
 
     findings = run_ai_reviews()
 
-    save_raw_findings(findings)
-
     results = evaluate(
         ground_truth,
         findings,
     )
 
+    save_raw_findings(findings)
     print_report(results)
 
 

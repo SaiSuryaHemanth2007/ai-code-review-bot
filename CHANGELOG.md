@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased (proposed v1.1.0)
+- Report failed and partial reviews without a misleading quality score; retry failures and version cache reuse by review policy.
+- Isolate webhook test settings, abort incomplete live evaluations and add a credential-free Docker smoke test.
 - Add installable, offline benchmark evaluation CLI and reproducible saved-baseline workflow.
 - Add contributor, security, architecture, API and release documentation.
 - Add local Docker Compose quick start and clean CI checks.

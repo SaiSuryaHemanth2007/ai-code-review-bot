@@ -34,3 +34,7 @@ Dockerfile
 build/
 dist/
 *.egg-info/
+
+# Private source-derived live evaluation artifacts
+evaluation/reports/live_findings.json
+evaluation/dataset/sources/

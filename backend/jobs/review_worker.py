@@ -42,6 +42,12 @@ class ReviewWorker:
                 pull_number
             )
 
+            if result.get("success") is False:
+                job_manager.fail_job(
+                    job_id, "Review incomplete or no eligible files; see the PR report."
+                )
+                return
+
             job_manager.update_progress(
                 job_id,
                 90,

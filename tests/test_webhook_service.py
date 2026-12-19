@@ -7,7 +7,10 @@ from backend.services.webhook_service import WebhookService
 
 @pytest.fixture
 def service():
-    return WebhookService()
+    with patch("backend.services.webhook_service.settings.GITHUB_OWNER", "test-owner"), patch(
+        "backend.services.webhook_service.settings.GITHUB_REPOSITORY", "test-repo"
+    ):
+        yield WebhookService()
 
 
 def test_process_webhook_ignores_event(service):

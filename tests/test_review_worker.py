@@ -146,3 +146,15 @@ def test_run_review_does_not_complete_job_when_review_fails():
         job_id,
         "Review execution failed.",
     )
+
+def test_incomplete_review_marks_background_job_failed():
+    with patch("backend.jobs.review_worker.job_manager.start_job"), patch(
+        "backend.jobs.review_worker.job_manager.update_progress"
+    ), patch("backend.jobs.review_worker.review_service.review_pull_request", return_value={
+        "success": False, "quality": None
+    }), patch("backend.jobs.review_worker.job_manager.complete_job") as complete, patch(
+        "backend.jobs.review_worker.job_manager.fail_job"
+    ) as fail:
+        review_worker.run_review("incomplete-job", 42)
+    complete.assert_not_called()
+    fail.assert_called_once_with("incomplete-job", "Review incomplete or no eligible files; see the PR report.")

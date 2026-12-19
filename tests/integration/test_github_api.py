@@ -249,6 +249,8 @@ def test_get_pull_request_files():
 def test_review_pull_request():
     review = {
         "summary": "Code looks good.",
+        "success": True,
+        "verdict": "🌟 Excellent",
 
         "quality": {
             "score": 92,
@@ -259,6 +261,7 @@ def test_review_pull_request():
         "statistics": {
             "review_duration_seconds": 3.42,
             "files_reviewed": 2,
+            "files_attempted": 2,
             "files_skipped": 0,
             "ai_requests": 2,
             "ai_failures": 0,

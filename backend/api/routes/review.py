@@ -47,6 +47,12 @@ async def review_code(
             request.language,
         )
 
+        if ai_review.get("success") is not True:
+            raise HTTPException(
+                status_code=503,
+                detail=ai_review.get("summary") or "AI review unavailable.",
+            )
+
         issues = ai_review.get("issues", [])
 
         # Calculate quality score from issues
@@ -96,6 +102,9 @@ async def review_code(
                 ],
             ),
         )
+
+    except HTTPException:
+        raise
 
     except Exception:
 

@@ -5,6 +5,7 @@ class ReviewStatistics(BaseModel):
     review_duration_seconds: float
 
     files_reviewed: int
+    files_attempted: int | None = None
     files_skipped: int
 
     ai_requests: int

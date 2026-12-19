@@ -12,6 +12,13 @@ Use GitHub private vulnerability reporting under Security if enabled; otherwise 
 - Prompt instructions are defense in depth, not a guarantee against prompt injection. Review generated comments before acting.
 - Keep local SQLite files private. A historical tracked database exists in Git history; maintainers must inspect it privately and rotate credentials if exposure is discovered, without rewriting history casually.
 
+## Cache and deployment recovery
+
+- Only successful reviews are cached. Failed or malformed entries are ignored so recovered providers can retry the same patch.
+- Cache keys include the review policy version, configured repository and model names. Bump `REVIEW_POLICY_VERSION` in `backend/utils/review_cache.py` whenever prompts, review rules or validation change. Earlier policy entries are not reused. Old entries may remain on disk; the cache can be cleared independently of history.
+- The persistent volume contains private history and cache data. Never reuse it across repositories or audiences without authorization; changing repository settings is not strong history isolation. Do not delete authorized history when clearing only the cache.
+- A process health check does not prove live review readiness. Confirm provider availability through an authorized real review before enabling webhook intake.
+
 ## Supported versions
 
 The latest released version is the intended support target; development builds are experimental.

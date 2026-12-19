@@ -20,6 +20,7 @@ from backend.utils.review_recommendations import (
 )
 from backend.utils.review_cache import (
     generate_cache_key,
+    is_reusable_review,
     get_cached_review,
     store_review,
     get_cache_statistics,
@@ -110,21 +111,15 @@ class ReviewService:
             f"[{filename}] Cache Found: {review is not None}"
         )
 
-        if review is None:
+        if not is_reusable_review(review):
 
             review = ai_service.review_code(
                 patch,
                 language,
             )
 
-            store_review(
-                cache_key,
-                review,
-            )
-
-            print(
-                f"[{filename}] Stored in cache"
-         )
+            if is_reusable_review(review):
+                store_review(cache_key, review)
 
             logger.info(
                 "Cache MISS: %s",
@@ -348,20 +343,17 @@ class ReviewService:
                 )
             )
 
-        files_reviewed = len(review_tasks)
+        files_attempted = len(review_tasks)
+        files_reviewed = 0
+        providers = set()
 
         # Parallel reviews
         with ThreadPoolExecutor(max_workers=4) as executor:
 
-            futures = [
-                executor.submit(
-                    self.review_file,
-                    filename,
-                    patch,
-                    language,
-                )
+            futures = {
+                executor.submit(self.review_file, filename, patch, language): filename
                 for filename, patch, language in review_tasks
-            ]
+            }
 
             for future in as_completed(futures):
 
@@ -372,8 +364,11 @@ class ReviewService:
                     filename = result["filename"]
                     review = result["review"]
 
-                    if not review.get("success", True):
+                    if not is_reusable_review(review):
                         ai_failures += 1
+                        reason = review.get("summary") if isinstance(review, dict) else None
+                        summaries.append(f"## {filename}\nReview failed: {reason or 'AI provider unavailable.'}")
+                        continue
 
                     summary = review.get("summary")
 
@@ -402,9 +397,14 @@ class ReviewService:
 
                         issues.append(issue)
 
+                    files_reviewed += 1
+                    if review.get("provider"):
+                        providers.add(review["provider"])
+
                 except Exception:
 
                     ai_failures += 1
+                    summaries.append(f"## {futures[future]}\nReview failed: an internal review error occurred.")
 
                     logger.exception(
                         "Error reviewing file."
@@ -484,7 +484,8 @@ class ReviewService:
         statistics = {
             "review_duration_seconds": review_duration,
             "files_reviewed": files_reviewed,
-            "files_skipped": 0,
+            "files_attempted": files_attempted,
+            "files_skipped": len(files) - files_attempted,
             "ai_requests": cache_stats["cache_misses"],
             "ai_failures": ai_failures,
 
@@ -518,9 +519,13 @@ class ReviewService:
         )
 
 
+        complete = files_attempted > 0 and files_reviewed == files_attempted and ai_failures == 0
         score = quality["score"]
 
-        if score >= 90:
+        if not complete:
+            quality = None
+            verdict = "⚠️ Review incomplete" if files_attempted else "⚠️ No eligible files reviewed"
+        elif score >= 90:
             verdict = "🌟 Excellent"
 
         elif score >= 75:
@@ -536,13 +541,17 @@ class ReviewService:
 
 ## 📊 Summary
 
-Quality Score: {quality["score"]}/100
+Quality Score: {str(score) + "/100" if complete else "Not available (insufficient review coverage)"}
 
-Grade: {quality["grade"]}
+Grade: {quality["grade"] if complete else "Not available"}
 
-Rating: {quality["stars"]}
+Rating: {quality["stars"] if complete else "Not available"}
 
-Files Reviewed: {files_reviewed}
+Files Reviewed: {files_reviewed} / {files_attempted} attempted
+
+Review Failures: {ai_failures}
+
+Files Skipped: {statistics["files_skipped"]}
 
 Issues Found: {total_issues}
 
@@ -589,13 +598,19 @@ Cache Size: {cache_stats["cache_size"]}
 
 """
 
-        for recommendation in recommendations.recommendations:
-            report += f"- {recommendation}\n"
+        if complete:
+            for recommendation in recommendations.recommendations:
+                report += f"- {recommendation}\n"
+        else:
+            report += "- Do not interpret missing findings as a clean review. Restore provider access and retry.\n"
+            recommendations.recommendations = ["Review coverage incomplete; retry before relying on findings."]
 
         report += "\n---\n\n## File Reviews\n\n"
 
         if summaries:
             report += "\n\n".join(summaries)
+        elif files_attempted:
+            report += "Eligible files were submitted, but no review summary was returned."
         else:
             report += "No supported source files were reviewed."
     
@@ -606,38 +621,37 @@ Cache Size: {cache_stats["cache_size"]}
 
         logger.info("Review completed.")
 
-        try:
-            logger.info("Saving review history...")
+        # Incomplete attempts must not contaminate scored review history.
+        if complete:
+            try:
+                logger.info("Saving review history...")
 
-            review_id= history_service.save_review(
-                repository=f"{settings.GITHUB_OWNER}/{settings.GITHUB_REPOSITORY}",
-                pull_request=pull_number,
-                quality_score=quality["score"],
-                provider=review["provider"],
-                review_duration=review_duration,
-                total_files=files_reviewed,
-                total_issues=total_issues,
-                review_data={
-                    "quality": quality,
-                    "statistics": statistics,
-                    "analytics": analytics.__dict__,
-                    "recommendations": recommendations.recommendations,
-                    "summary": report,
-                    "issues": issues,
-                },
-            )
+                review_id= history_service.save_review(
+                    repository=f"{settings.GITHUB_OWNER}/{settings.GITHUB_REPOSITORY}",
+                    pull_request=pull_number,
+                    quality_score=quality["score"],
+                    provider=", ".join(sorted(providers)) or "Unknown",
+                    review_duration=review_duration,
+                    total_files=files_reviewed,
+                    total_issues=total_issues,
+                    review_data={
+                        "quality": quality,
+                        "statistics": statistics,
+                        "analytics": analytics.__dict__,
+                        "recommendations": recommendations.recommendations,
+                        "summary": report,
+                        "issues": issues,
+                    },
+                )
 
-            logger.info("Review saved with ID: %s", review_id)
+                logger.info("Review saved with ID: %s", review_id)
 
-        except Exception as e:
-            logger.exception("Failed to save review history :%s",e)
+            except Exception as e:
+                logger.exception("Failed to save review history :%s",e)
 
         return {
-            "quality": {
-                "score": quality["score"],
-                "grade": quality["grade"],
-                "stars": quality["stars"],
-            },
+            "success": complete,
+            "quality": quality,
             "statistics": statistics,
             "analytics": analytics,
             "recommendations": recommendations,

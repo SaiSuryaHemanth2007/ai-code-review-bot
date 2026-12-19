@@ -399,3 +399,23 @@ def test_available_providers_returns_provider_names():
         "Gemini",
         "Groq",
     ]
+
+def test_no_healthy_providers_returns_explicit_configuration_summary():
+    service = AIService()
+    service.providers = [create_provider(healthy=False)]
+    result = service.review_code("print(1)", "Python")
+    assert result["success"] is False
+    assert result["error"] == "NO_HEALTHY_PROVIDER"
+    assert "GROQ_API_KEY" in result["summary"]
+    assert "GEMINI_API_KEY" in result["summary"]
+    assert result["issues"] == []
+
+
+def test_success_with_invalid_issues_falls_back():
+    service = AIService()
+    broken = create_provider(review={"success": True, "issues": None})
+    valid = create_provider(name="Fallback")
+    service.providers = [broken, valid]
+    result = service.review_code("print(1)", "Python")
+    assert result["success"] is True
+    assert result["provider"] == "Fallback"

@@ -359,7 +359,12 @@ def test_review_pull_request_counts_ai_failures():
         result = service.review_pull_request(1)
 
     assert result["statistics"]["ai_failures"] == 1
-    assert result["statistics"]["files_reviewed"] == 1
+    assert result["statistics"]["files_reviewed"] == 0
+    assert result["statistics"]["files_attempted"] == 1
+    assert result["success"] is False
+    assert result["quality"] is None
+    assert "Review incomplete" in result["verdict"]
+    assert "Review failed:" in result["summary"]
 
 def test_review_pull_request_processes_ai_issues_and_calculates_quality():
     service = ReviewService()
@@ -695,7 +700,12 @@ def test_review_pull_request_handles_file_review_exception():
         result = service.review_pull_request(1)
 
     assert result["statistics"]["ai_failures"] == 1
-    assert result["statistics"]["files_reviewed"] == 1
+    assert result["statistics"]["files_reviewed"] == 0
+    assert result["statistics"]["files_attempted"] == 1
+    assert result["success"] is False
+    assert result["quality"] is None
+    assert "Review incomplete" in result["verdict"]
+    assert "Review failed:" in result["summary"]
 
 
 def test_review_pull_request_skips_invalid_inline_issue():
@@ -1018,3 +1028,63 @@ def test_review_pull_request_returns_needs_improvement_verdict():
         result = service.review_pull_request(1)
 
     assert result["verdict"] == "❌ Changes Required"
+
+def test_cached_failure_is_retried_and_recovered_review_is_saved():
+    service = ReviewService()
+    failed = {"success": False, "error": "NO_HEALTHY_PROVIDER", "issues": []}
+    recovered = {"success": True, "summary": "Reviewed", "issues": []}
+    with patch(
+        "backend.services.review_service.get_cached_review", return_value=failed
+    ), patch(
+        "backend.services.review_service.ai_service.review_code", side_effect=[failed, recovered]
+    ) as provider, patch("backend.services.review_service.store_review") as store:
+        assert service.review_file("main.py", "+print(1)", "Python")["review"] == failed
+        store.assert_not_called()
+        assert service.review_file("main.py", "+print(1)", "Python")["review"] == recovered
+        assert provider.call_count == 2
+        store.assert_called_once()
+
+
+def test_partial_review_is_not_scored_or_saved():
+    service = ReviewService()
+    files = [
+        {"filename": "ok.py", "patch": "+print(1)"},
+        {"filename": "failed.py", "patch": "+print(2)"},
+    ]
+
+    def review(filename, patch, language):
+        return {"filename": filename, "review": {
+            "success": filename == "ok.py",
+            "summary": "Reviewed" if filename == "ok.py" else "Provider unavailable",
+            "issues": [],
+        }}
+
+    with patch("backend.services.review_service.github_service.get_pull_request_files", return_value=files), patch.object(
+        service, "review_file", side_effect=review
+    ), patch("backend.services.review_service.history_service.save_review") as save, patch(
+        "backend.services.review_service.github_service.upsert_pull_request_comment"
+    ) as comment:
+        result = service.review_pull_request(42)
+    assert result["success"] is False
+    assert result["quality"] is None
+    assert result["statistics"]["files_reviewed"] == 1
+    assert result["statistics"]["files_attempted"] == 2
+    assert "Quality Score: Not available" in result["summary"]
+    assert "Provider unavailable" in result["summary"]
+    assert "Excellent" not in result["summary"]
+    save.assert_not_called()
+    comment.assert_called_once()
+    assert "Review incomplete" in comment.call_args.args[1]
+
+
+def test_no_eligible_files_are_not_scored_or_saved():
+    with patch("backend.services.review_service.github_service.get_pull_request_files", return_value=[
+        {"filename": "README.md", "patch": "+text"}
+    ]), patch("backend.services.review_service.history_service.save_review") as save:
+        result = ReviewService().review_pull_request(42)
+    assert result["success"] is False
+    assert result["quality"] is None
+    assert result["statistics"]["files_reviewed"] == 0
+    assert result["statistics"]["files_skipped"] == 1
+    assert "No eligible files" in result["verdict"]
+    save.assert_not_called()

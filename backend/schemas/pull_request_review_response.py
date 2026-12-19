@@ -17,7 +17,9 @@ from pydantic import BaseModel
 class PullRequestReviewResponse(BaseModel):
     """Complete pull request review response."""
 
-    quality: QualityResponse
+    success: bool = True
+    quality: QualityResponse | None
+    verdict: str | None = None
     statistics: ReviewStatistics
     analytics: ReviewAnalytics
     recommendations: ReviewRecommendations
