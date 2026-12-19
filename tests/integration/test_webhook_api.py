@@ -19,8 +19,8 @@ def test_github_webhook_processes_pull_request():
     }
 
     with patch(
-        "backend.api.routes.webhooks.settings.DEBUG",
-        True,
+        "backend.api.routes.webhooks.webhook_security.verify_signature",
+        new_callable=AsyncMock,
     ), patch(
         "backend.api.routes.webhooks.webhook_service.process_webhook",
         return_value={
@@ -62,8 +62,8 @@ def test_github_webhook_ignores_non_review_event():
     }
 
     with patch(
-        "backend.api.routes.webhooks.settings.DEBUG",
-        True,
+        "backend.api.routes.webhooks.webhook_security.verify_signature",
+        new_callable=AsyncMock,
     ), patch(
         "backend.api.routes.webhooks.webhook_service.process_webhook",
         return_value={
@@ -94,8 +94,8 @@ def test_github_webhook_ignores_non_review_event():
 
 def test_github_webhook_rejects_invalid_json():
     with patch(
-        "backend.api.routes.webhooks.settings.DEBUG",
-        True,
+        "backend.api.routes.webhooks.webhook_security.verify_signature",
+        new_callable=AsyncMock,
     ):
 
         response = client.post(
@@ -130,8 +130,8 @@ def test_github_webhook_rejects_missing_event_header():
     }
 
     with patch(
-        "backend.api.routes.webhooks.settings.DEBUG",
-        True,
+        "backend.api.routes.webhooks.webhook_security.verify_signature",
+        new_callable=AsyncMock,
     ):
 
         response = client.post(
@@ -162,8 +162,8 @@ def test_github_webhook_handles_service_failure():
     }
 
     with patch(
-        "backend.api.routes.webhooks.settings.DEBUG",
-        True,
+        "backend.api.routes.webhooks.webhook_security.verify_signature",
+        new_callable=AsyncMock,
     ), patch(
         "backend.api.routes.webhooks.webhook_service.process_webhook",
         side_effect=Exception("Webhook service failed"),
@@ -200,9 +200,6 @@ def test_github_webhook_verifies_signature_in_production():
     }
 
     with patch(
-        "backend.api.routes.webhooks.settings.DEBUG",
-        False,
-    ), patch(
         "backend.api.routes.webhooks.webhook_security.verify_signature",
         new_callable=AsyncMock,
     ) as mock_verify, patch(
@@ -239,9 +236,6 @@ def test_github_webhook_handles_signature_failure():
     }
 
     with patch(
-        "backend.api.routes.webhooks.settings.DEBUG",
-        False,
-    ), patch(
         "backend.api.routes.webhooks.webhook_security.verify_signature",
         new_callable=AsyncMock,
         side_effect=Exception("Invalid signature"),
@@ -264,3 +258,30 @@ def test_github_webhook_handles_signature_failure():
     assert data["message"] == (
         "Webhook processing failed."
     )
+
+def test_debug_does_not_bypass_signature(monkeypatch):
+    from backend.core.settings import settings
+    monkeypatch.setattr(settings, "DEBUG", True)
+    monkeypatch.setattr(settings, "GITHUB_WEBHOOK_SECRET", "synthetic-webhook-secret")
+    with patch("backend.api.routes.webhooks.webhook_service.process_webhook") as process:
+        response = client.post("/api/v1/webhooks/github", headers={"X-GitHub-Event": "pull_request"}, json={"action": "opened"})
+    assert response.status_code == 401
+    process.assert_not_called()
+
+
+def test_real_signed_delivery_does_not_need_api_token(monkeypatch):
+    import hashlib
+    import hmac
+    from backend.core.settings import settings
+    secret = "synthetic-webhook-secret"
+    monkeypatch.setattr(settings, "GITHUB_WEBHOOK_SECRET", secret)
+    payload = b'{"action":"opened"}'
+    signature = "sha256=" + hmac.new(secret.encode(), payload, hashlib.sha256).hexdigest()
+    with patch("backend.api.routes.webhooks.webhook_service.process_webhook", return_value={
+        "success": True, "message": "Event ignored.", "job_id": None
+    }) as process:
+        response = client.post("/api/v1/webhooks/github", content=payload, headers={
+            "X-GitHub-Event": "pull_request", "X-Hub-Signature-256": signature, "Content-Type": "application/json"
+        })
+    assert response.status_code == 200
+    process.assert_called_once()

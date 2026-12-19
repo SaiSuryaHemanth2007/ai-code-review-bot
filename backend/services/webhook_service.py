@@ -1,5 +1,7 @@
 from typing import Any, Dict
 
+from fastapi import HTTPException
+
 from backend.core.logger import logger
 from backend.core.settings import settings
 from backend.jobs.job_manager import job_manager
@@ -38,10 +40,11 @@ class WebhookService:
                 payload,
             )
 
-            if settings.GITHUB_OWNER and settings.GITHUB_REPOSITORY:
-                expected = f"{settings.GITHUB_OWNER}/{settings.GITHUB_REPOSITORY}"
-                if repository.casefold() != expected.casefold():
-                    return {"success": True, "message": "Repository ignored.", "job_id": None}
+            if not settings.GITHUB_OWNER or not settings.GITHUB_REPOSITORY:
+                raise HTTPException(status_code=503, detail="GitHub repository is not configured.")
+            expected = f"{settings.GITHUB_OWNER}/{settings.GITHUB_REPOSITORY}"
+            if repository.casefold() != expected.casefold():
+                return {"success": True, "message": "Repository ignored.", "job_id": None}
 
             pull_number = (
                 github_event_service.get_pull_request_number(

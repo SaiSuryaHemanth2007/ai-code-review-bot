@@ -38,3 +38,15 @@ dist/
 # Private source-derived live evaluation artifacts
 evaluation/reports/live_findings.json
 evaluation/dataset/sources/
+
+# Local credentials and database artifacts
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.pem
+*.key

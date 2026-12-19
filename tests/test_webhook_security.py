@@ -108,7 +108,7 @@ async def test_verify_signature_rejects_missing_secret():
         "",
     ):
         with pytest.raises(
-            RuntimeError,
+            HTTPException,
             match="GITHUB_WEBHOOK_SECRET is not configured.",
         ):
             await WebhookSecurity.verify_signature(

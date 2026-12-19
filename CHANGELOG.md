@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased (proposed v1.1.0)
+- Require a separate API bearer token, enforce webhook signatures in debug mode and fail closed when repository configuration is missing.
+- Pin the tested Gemini SDK version, add dependency vulnerability auditing and exclude local secret/database sidecar files.
 - Complete MIT license; reject malformed findings, protect raw provider responses, and report missing patches as incomplete.
 - Report failed and partial reviews without a misleading quality score; retry failures and version cache reuse by review policy.
 - Isolate webhook test settings, abort incomplete live evaluations and add a credential-free Docker smoke test.

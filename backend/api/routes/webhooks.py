@@ -6,7 +6,6 @@ from fastapi import (
 )
 
 from backend.core.logger import logger
-from backend.core.settings import settings
 from backend.core.webhook_security import webhook_security
 from backend.schemas.webhook_status import WebhookStatus
 from backend.services.webhook_service import webhook_service
@@ -29,11 +28,8 @@ async def github_webhook(
 
     try:
 
-        # Verify webhook signature only in production
-        if not settings.DEBUG:
-            await webhook_security.verify_signature(
-                request
-            )
+        # Every delivery must be authenticated, including in debug mode.
+        await webhook_security.verify_signature(request)
 
         # Parse GitHub payload
         try:
@@ -44,6 +40,9 @@ async def github_webhook(
                 status_code=400,
                 detail="Invalid or empty JSON payload.",
             )
+
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="Invalid or empty JSON payload.")
 
         # Get GitHub event header
         event = request.headers.get(
