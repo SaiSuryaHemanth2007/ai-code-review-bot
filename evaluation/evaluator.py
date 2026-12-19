@@ -37,10 +37,10 @@ GROUND_TRUTH_PATH = (
 # Loading
 # ---------------------------------------------------------------------------
 
-def load_ground_truth() -> list[dict]:
+def load_ground_truth(path: Path = GROUND_TRUTH_PATH) -> list[dict]:
     """Load and validate the ground-truth benchmark."""
 
-    with GROUND_TRUTH_PATH.open(
+    with path.open(
         "r",
         encoding="utf-8",
     ) as file:
@@ -53,6 +53,16 @@ def load_ground_truth() -> list[dict]:
             "Ground truth must contain a 'cases' list."
         )
 
+    ids = set()
+    for case in cases:
+        if not isinstance(case, dict) or not all(
+            isinstance(case.get(key), str) and case[key].strip()
+            for key in ("id", "file", "category", "description")
+        ) or type(case.get("expected")) is not bool:
+            raise ValueError("Each case needs id, file, category, description and boolean expected.")
+        if case["id"] in ids:
+            raise ValueError("Benchmark case IDs must be unique.")
+        ids.add(case["id"])
     return cases
 
 
@@ -670,6 +680,34 @@ def calculate_category_metrics(
 # Evaluation
 # ---------------------------------------------------------------------------
 
+def match_positive_cases(findings: list[dict], cases: list[dict]) -> dict[int, dict]:
+    """Deterministic maximum-cardinality one-to-one matching, not greedy matching."""
+    # Stable processing and score-ranked edges eliminate input-order artifacts.
+    case_by_id = {case["id"]: case for case in cases}
+    edges = {
+        i: sorted(
+            (case["id"] for case in cases if finding_matches_case(finding, case)),
+            key=lambda cid: (-matching_score(finding, case_by_id[cid]), cid),
+        )
+        for i, finding in enumerate(findings)
+    }
+    occupied = {}
+
+    def augment(i, seen):
+        for cid in edges[i]:
+            if cid in seen:
+                continue
+            seen.add(cid)
+            if cid not in occupied or augment(occupied[cid], seen):
+                occupied[cid] = i
+                return True
+        return False
+
+    for i in sorted(edges, key=lambda i: (len(edges[i]), json.dumps(findings[i], sort_keys=True))):
+        augment(i, set())
+    return {i: case_by_id[cid] for cid, i in occupied.items()}
+
+
 def evaluate(
     ground_truth: list[dict],
     findings: list[dict],
@@ -718,12 +756,9 @@ def evaluate(
     # Match every AI finding against the positive benchmark cases.
     # ------------------------------------------------------------------
 
-    for finding in findings:
-        positive_match = find_best_positive_match(
-            finding,
-            positive_cases,
-            matched_positive_ids,
-        )
+    assignments = match_positive_cases(findings, positive_cases)
+    for index, finding in enumerate(findings):
+        positive_match = assignments.get(index)
 
         if positive_match is not None:
             case_id = positive_match["id"]

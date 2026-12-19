@@ -25,3 +25,24 @@ class EvaluationCLITest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IndependentBenchmarkTest(unittest.TestCase):
+    def test_custom_ground_truth(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            truth, findings = Path(tmp)/"truth.json", Path(tmp)/"findings.json"
+            truth.write_text(json.dumps({"cases": [{"id": "A", "file": "sample.py", "category": "Correctness", "description": "Division by zero", "expected": True}]}))
+            findings.write_text(json.dumps([{"file": "sample.py", "category": "Correctness", "comment": "Division by zero"}]))
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                self.assertEqual(main(["evaluate", "--ground-truth", str(truth), "--findings", str(findings), "--json"]), 0)
+            self.assertEqual(json.loads(output.getvalue())["true_positive"], 1)
+
+    def test_duplicate_case_id_rejected(self):
+        from evaluation.evaluator import load_ground_truth
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)/"truth.json"
+            case = {"id":"A","file":"sample.py","category":"Correctness","description":"Division by zero","expected":True}
+            path.write_text(json.dumps({"cases":[case,case]}))
+            with self.assertRaisesRegex(ValueError, "unique"):
+                load_ground_truth(path)

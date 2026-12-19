@@ -188,7 +188,7 @@ Create a `.env` file in the project root.
 
 ```env
 APP_NAME=AI Code Review Bot
-APP_VERSION=1.0.0
+APP_VERSION=1.1.0
 DEBUG=False
 REVIEW_API_TOKEN=replace_with_a_random_token
 
@@ -581,7 +581,7 @@ Example:
 ```json
 {
   "status": "healthy",
-  "version": "1.0.0"
+  "version": "1.1.0"
 }
 ```
 

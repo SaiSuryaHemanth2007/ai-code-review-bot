@@ -486,3 +486,21 @@ def test_true_positive_match_contains_classification_details():
     assert match["category_correct"] is True
     assert match["severity_correct"] is True
     assert match["case_id"] == "SEC-001"
+
+def test_competing_findings_match_without_order_bias():
+    from unittest.mock import patch
+    cases = [make_positive_case(case_id="A"), make_positive_case(case_id="B")]
+    broad = make_finding(comment="broad")
+    narrow = make_finding(comment="narrow")
+
+    def matches(finding, case):
+        return finding["comment"] == "broad" or case["id"] == "A"
+
+    def score(finding, case):
+        return 1.0 if case["id"] == "A" else 0.5
+
+    with patch("evaluation.evaluator.finding_matches_case", side_effect=matches), patch(
+        "evaluation.evaluator.matching_score", side_effect=score
+    ):
+        assert evaluate(cases, [broad, narrow])["true_positive"] == 2
+        assert evaluate(list(reversed(cases)), [narrow, broad])["true_positive"] == 2
