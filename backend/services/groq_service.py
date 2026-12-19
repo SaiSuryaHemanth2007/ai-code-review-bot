@@ -91,6 +91,11 @@ class GroqService:
         Send code to Groq and return a parsed JSON review.
         """
 
+        if self.client is None:
+            return self._error_response(
+                "NOT_CONFIGURED", "Groq API key is not configured."
+            )
+
         logger.info(
             "Generating AI review using Groq..."
         )
