@@ -30,3 +30,7 @@ Dockerfile
 
 # Misc
 *.log
+.venv/
+build/
+dist/
+*.egg-info/

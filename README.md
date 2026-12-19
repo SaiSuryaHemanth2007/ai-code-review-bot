@@ -1,10 +1,32 @@
-﻿# 🤖 AI Code Review Bot
+# 🤖 AI Code Review Bot
 
 > An AI-powered GitHub Pull Request review system built with FastAPI, Groq, Gemini, and the GitHub API.
 
 AI Code Review Bot automatically analyzes GitHub Pull Requests, generates AI-powered code review feedback, posts inline review comments, maintains review history, caches review results, and exposes production monitoring APIs.
 
 ---
+
+[![CI](https://github.com/SaiSuryaHemanth2007/ai-code-review-bot/actions/workflows/tests.yml/badge.svg)](https://github.com/SaiSuryaHemanth2007/ai-code-review-bot/actions/workflows/tests.yml) [![MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
+**Start without secrets:** Python 3.12+ is sufficient to replay the recorded benchmark:
+
+```bash
+python -m evaluation.cli evaluate
+python -m evaluation.cli evaluate --json
+```
+
+To install the standalone offline evaluator:
+
+```bash
+python -m pip install .
+ai-review-eval evaluate
+```
+
+This replays existing saved model findings, not a live model run or evidence of adoption. See the [benchmark results and caveats](docs/evaluation.md). For the backend, install requirements and copy .env.example to .env. Start locally with `docker compose up --build` (or use Uvicorn). Docker requires no API keys for startup; live reviews require authorized provider and GitHub credentials. See [security guidance](SECURITY.md) before exposing any endpoint.
+
+**Project evidence:** [v1.0.0 release](https://github.com/SaiSuryaHemanth2007/ai-code-review-bot/releases/tag/v1.0.0) · [CI runs](https://github.com/SaiSuryaHemanth2007/ai-code-review-bot/actions) · [saved evaluation](evaluation/reports/baseline_findings.json) · [architecture](docs/architecture.md) · [API guide](docs/api-docs.md)
+
+[Contribute](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md) · [Community roadmap](docs/community-roadmap.md)
 
 ## ✨ Features
 
@@ -126,8 +148,7 @@ ai-code-review-bot/
 - Python 3.12+
 - Git
 - GitHub token with the permissions required by the application
-- Groq API key
-- Gemini API key
+- Groq or Gemini API key (optional for startup; required for live AI reviews)
 - Docker (optional)
 
 ### Clone the Repository
@@ -168,7 +189,7 @@ Create a `.env` file in the project root.
 ```env
 APP_NAME=AI Code Review Bot
 APP_VERSION=1.0.0
-DEBUG=True
+DEBUG=False
 
 GITHUB_TOKEN=your_github_token
 GITHUB_OWNER=your_username
@@ -179,7 +200,7 @@ GROQ_MODEL=openai/gpt-oss-120b
 
 GEMINI_API_KEY=your_gemini_key
 
-WEBHOOK_SECRET=your_webhook_secret
+GITHUB_WEBHOOK_SECRET=your_webhook_secret
 ```
 
 > ⚠️ Never commit `.env`, API keys, GitHub tokens, or other secrets to source control.
@@ -312,7 +333,7 @@ python -m pytest tests/test_health.py
 
 ### Latest Automated Test Result
 
-The latest complete test run produced:
+An earlier maintainer-reported test run produced (not a current coverage guarantee):
 
 ```text
 251 passed
@@ -505,7 +526,7 @@ CI Validation
 
 ## ⚙️ GitHub Actions
 
-Every push and Pull Request automatically runs the configured CI workflows.
+CI runs tests on main and feature branches, and offline benchmark replay on pull requests. It does not call a hosted review service.
 
 The validated CI pipeline includes:
 
@@ -529,7 +550,7 @@ docker build -t ai-code-review-bot .
 ### Run
 
 ```bash
-docker run -p 8000:8000 ai-code-review-bot
+docker run --env-file .env -p 127.0.0.1:8000:8000 ai-code-review-bot
 ```
 
 The production container is configured to:
@@ -585,7 +606,7 @@ Metrics include review counts, cache statistics, AI provider availability, and a
 - Health Checks
 - Automated Unit Tests
 - Automated Integration Tests
-- 99% Test Coverage
+- Historical maintainer-reported 99% test coverage
 - GitHub Actions CI/CD
 - Dockerized Deployment
 - Production E2E Pull Request Validation
@@ -622,10 +643,10 @@ Metrics include review counts, cache statistics, AI provider availability, and a
 | Cache | ✅ Complete |
 | Unit Testing | ✅ Complete |
 | Integration Testing | ✅ Complete |
-| 99% Test Coverage | ✅ Complete |
+| Test coverage | Historical report; see CI for current results |
 | GitHub Actions | ✅ Complete |
 | Docker Support | ✅ Complete |
-| Production Deployment | ✅ Complete |
+| Production Deployment | Historical prototype; validate before use |
 | E2E PR Validation | ✅ Complete |
 
 ---

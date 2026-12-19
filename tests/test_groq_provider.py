@@ -41,4 +41,7 @@ def test_groq_provider_delegates_review_to_groq_service():
 def test_groq_provider_health_check_returns_true():
     provider = GroqProvider()
 
-    assert provider.health_check() is True
+    with patch("backend.services.providers.groq_provider.groq_service.client", object()):
+        assert provider.health_check() is True
+    with patch("backend.services.providers.groq_provider.groq_service.client", None):
+        assert provider.health_check() is False

@@ -1,6 +1,7 @@
 from typing import Any, Dict
 
 from backend.core.logger import logger
+from backend.core.settings import settings
 from backend.jobs.job_manager import job_manager
 from backend.jobs.review_worker import review_worker
 from backend.services.github_event_service import github_event_service
@@ -36,6 +37,11 @@ class WebhookService:
             repository = github_event_service.get_repository(
                 payload,
             )
+
+            if settings.GITHUB_OWNER and settings.GITHUB_REPOSITORY:
+                expected = f"{settings.GITHUB_OWNER}/{settings.GITHUB_REPOSITORY}"
+                if repository.casefold() != expected.casefold():
+                    return {"success": True, "message": "Repository ignored.", "job_id": None}
 
             pull_number = (
                 github_event_service.get_pull_request_number(

@@ -1,18 +1,19 @@
-name: AI Code Review Bot
+name: Offline review evaluation
 
 on:
   pull_request:
-    types:
-      - opened
-      - synchronize
-      - reopened
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  ai-review:
+  evaluate:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Trigger AI Code Review
-        run: |
-          curl -X POST \
-          "https://ai-code-review-bot-dwe8.onrender.com/api/v1/github/pulls/${{ github.event.pull_request.number }}/review"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m evaluation.cli evaluate
+      - run: python -m unittest discover -s tests -p test_evaluation_cli.py

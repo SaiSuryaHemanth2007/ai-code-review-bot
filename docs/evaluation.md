@@ -1,0 +1,19 @@
+# Reproducible offline benchmark
+
+Run `python -m evaluation.cli evaluate --json` from the checkout (or `ai-review-eval evaluate --json` after installation). The replay uses the existing ground-truth JSON and saved findings; no network request or model inference occurs.
+
+Replay on 2026-12-19:
+
+| Metric | Result |
+|---|---:|
+| Benchmark cases | 21 |
+| True positive findings | 7 |
+| False positive findings | 5 |
+| False negative cases | 4 |
+| Precision | 58.33% |
+| Recall | 63.64% |
+| F1 | 60.87% |
+
+These are detection metrics for one small historical synthetic benchmark; not software test coverage or a claim of real-world accuracy. False positives and missed findings make human review necessary. The original benchmark source files are not committed, so live reruns require the authorized four source files. Use `python evaluation/run_baseline.py --source-dir /path/to/authorized/sources` with provider credentials; output is saved separately as live_findings.json (ignored by Git).
+
+A sample replay: use the committed baseline_findings.json as the CLI input; the report lists detected, missed and false-positive findings with categories and severity. Never execute included or supplied review data.

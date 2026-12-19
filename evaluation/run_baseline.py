@@ -5,6 +5,7 @@ Runs the existing AI review system against the E2E benchmark
 files and sends the resulting findings to the evaluation engine.
 """
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -26,9 +27,7 @@ from evaluator import (
 )
 
 
-E2E_SOURCE_ROOT = Path(
-    r"C:\Users\Win11\ai-review-test\e2e"
-)
+E2E_SOURCE_ROOT = Path(__file__).resolve().parent / "dataset" / "sources"
 
 SOURCE_FILES = [
     ("security_cases.py", "Python"),
@@ -144,7 +143,7 @@ def save_raw_findings(
 
     output_path = (
         report_directory
-        / "baseline_findings.json"
+        / "live_findings.json"
     )
 
     output_path.write_text(
@@ -169,6 +168,11 @@ def main() -> None:
     print("AI CODE REVIEW BOT — PHASE 1 BASELINE")
     print("=" * 60)
 
+    parser = argparse.ArgumentParser(description="Run live benchmark (provider keys required)")
+    parser.add_argument("--source-dir", type=Path, required=True, help="Directory with the four authorized benchmark files")
+    args = parser.parse_args()
+    global E2E_SOURCE_ROOT
+    E2E_SOURCE_ROOT = args.source_dir
     ground_truth = load_ground_truth()
 
     findings = run_ai_reviews()

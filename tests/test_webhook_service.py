@@ -252,3 +252,16 @@ def test_process_webhook_handles_job_manager_exception(
     )
 
     background_tasks.add_task.assert_not_called()
+
+def test_ignores_webhook_from_other_repository(service):
+    background_tasks = MagicMock()
+    with patch("backend.services.webhook_service.settings.GITHUB_OWNER", "owner"), patch(
+        "backend.services.webhook_service.settings.GITHUB_REPOSITORY", "allowed"
+    ), patch("backend.services.webhook_service.job_manager.create_job") as create_job:
+        result = service.process_webhook(
+            "pull_request", {"action": "opened", "repository": {"full_name": "other/repo"}, "pull_request": {"number": 1}}, background_tasks
+        )
+    assert result["job_id"] is None
+    assert result["message"] == "Repository ignored."
+    create_job.assert_not_called()
+    background_tasks.add_task.assert_not_called()

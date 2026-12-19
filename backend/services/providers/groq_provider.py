@@ -47,7 +47,7 @@ class GroqProvider(BaseAIProvider):
         check here if needed.
         """
 
-        return True
+        return groq_service.client is not None
 
 
 groq_provider = GroqProvider()

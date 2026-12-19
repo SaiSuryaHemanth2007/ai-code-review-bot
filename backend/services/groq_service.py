@@ -27,10 +27,11 @@ CONFIDENCE_MAP = {
 class GroqService:
     """Service for interacting with the Groq API."""
 
-    def __init__(self):
-        self.client = Groq(api_key=settings.GROQ_API_KEY)
+    def __init__(self, api_key: str | None = None):
+        key = settings.GROQ_API_KEY if api_key is None else api_key
+        self.client = Groq(api_key=key) if key else None
 
-        prompt_path = Path("backend/prompts/review_prompt.txt")
+        prompt_path = Path(__file__).resolve().parents[1] / "prompts" / "review_prompt.txt"
         self.review_prompt = prompt_path.read_text(
             encoding="utf-8"
         )
