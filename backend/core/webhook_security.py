@@ -23,8 +23,9 @@ class WebhookSecurity:
 
         # Ensure the webhook secret is configured
         if not settings.GITHUB_WEBHOOK_SECRET:
-            raise RuntimeError(
-                "GITHUB_WEBHOOK_SECRET is not configured."
+            raise HTTPException(
+                status_code=503,
+                detail="GITHUB_WEBHOOK_SECRET is not configured.",
             )
 
         signature = request.headers.get(
@@ -49,8 +50,8 @@ class WebhookSecurity:
         )
 
         if not hmac.compare_digest(
-            signature,
-            expected_signature,
+            signature.encode("utf-8"),
+            expected_signature.encode("utf-8"),
         ):
             raise HTTPException(
                 status_code=401,

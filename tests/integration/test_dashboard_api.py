@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from backend.main import app
 
 
-client = TestClient(app)
+client = TestClient(app, headers={"Authorization": "Bearer synthetic-test-token"})
 
 
 def test_get_dashboard_summary():

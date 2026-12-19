@@ -268,3 +268,16 @@ def test_ignores_webhook_from_other_repository(service):
     assert result["message"] == "Repository ignored."
     create_job.assert_not_called()
     background_tasks.add_task.assert_not_called()
+
+
+def test_missing_repository_configuration_cannot_enqueue(service):
+    from fastapi import HTTPException
+    with patch("backend.services.webhook_service.settings.GITHUB_OWNER", ""), patch(
+        "backend.services.webhook_service.job_manager.create_job"
+    ) as create:
+        with pytest.raises(HTTPException) as exc:
+            service.process_webhook("pull_request", {
+                "action": "opened", "repository": {"full_name": "test-owner/test-repo"}, "pull_request": {"number": 1}
+            }, MagicMock())
+    assert exc.value.status_code == 503
+    create.assert_not_called()

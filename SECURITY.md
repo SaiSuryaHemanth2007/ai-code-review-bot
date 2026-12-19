@@ -7,10 +7,10 @@ Use GitHub private vulnerability reporting under Security if enabled; otherwise 
 ## Safe operation
 
 - Run the app on localhost by default. For remote deployment enforce HTTPS, authenticated access to API endpoints, rate limits and isolation at a trusted reverse proxy. The signed webhook is the only intended public ingress; do not expose the generic review/history API.
-- Set DEBUG=false, configure a unique GITHUB_WEBHOOK_SECRET and restrict GitHub credentials to the single intended repo; minimal permissions: metadata and contents read, pull requests read/write where inline comments are enabled. Avoid broad personal tokens.
+- Configure a random separate REVIEW_API_TOKEN for protected API routes; they fail closed without it. Treat it as a single-maintainer credential and rotate if exposed. Webhooks always verify the HMAC, including in debug mode. Set DEBUG=false, configure a unique GITHUB_WEBHOOK_SECRET and restrict GitHub credentials to the single intended repo; minimal permissions: metadata and contents read, pull requests read/write where inline comments are enabled. Avoid broad personal tokens.
 - AI providers receive selected code/diffs; only use authorized source and understand provider retention policies. Model output is untrusted and advisory. Never execute suggested code automatically.
 - Prompt instructions are defense in depth, not a guarantee against prompt injection. Review generated comments before acting.
-- Keep local SQLite files private. A historical tracked database exists in Git history; maintainers must inspect it privately and rotate credentials if exposure is discovered, without rewriting history casually.
+- Keep local SQLite files private, including journals and backups. Historical cache/history database snapshots remain in Git history; do not assume deleting a file from main removes past exposure. Review source-derived findings privately and rotate credentials if exposure is discovered. History rewriting requires a coordinated maintainer decision.
 
 ## Cache and deployment recovery
 

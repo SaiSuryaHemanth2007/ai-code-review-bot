@@ -190,6 +190,7 @@ Create a `.env` file in the project root.
 APP_NAME=AI Code Review Bot
 APP_VERSION=1.0.0
 DEBUG=False
+REVIEW_API_TOKEN=replace_with_a_random_token
 
 GITHUB_TOKEN=your_github_token
 GITHUB_OWNER=your_username
@@ -202,6 +203,8 @@ GEMINI_API_KEY=your_gemini_key
 
 GITHUB_WEBHOOK_SECRET=your_webhook_secret
 ```
+
+Generate a separate API token locally with `python -c "import secrets; print(secrets.token_urlsafe(32))"`, then set `REVIEW_API_TOKEN` in your private .env. Protected endpoints require `Authorization: Bearer <your token>` (use Swagger's Authorize button). Without a configured token, protected endpoints return 503. The health endpoint remains available without authentication. GitHub webhooks always require a valid signature, even in debug mode, and must match the configured repository.
 
 > ⚠️ Never commit `.env`, API keys, GitHub tokens, or other secrets to source control.
 

@@ -14,6 +14,8 @@ Swagger: http://127.0.0.1:8000/docs
 | POST | /api/v1/review | Review source code |
 | POST | /api/v1/webhooks/github | Signed PR event |
 
+All review, GitHub, history, dashboard and metrics routes require an operator-configured `REVIEW_API_TOKEN` (send it in the Authorization Bearer header or use the Swagger Authorize button). Missing or invalid credentials return 401; missing server token configuration returns 503. This is single-maintainer authentication, not multi-user authorization. Root and health remain public diagnostics; signed webhook requests use their separate HMAC secret and never bypass signature checks in debug mode. Use TLS and a rate-limited gateway for remote access.
+
 For live reviews configure GROQ_API_KEY and/or GEMINI_API_KEY and corresponding model names in .env. With no keys, only offline evaluation and local diagnostics are appropriate. GitHub credentials are needed only for live GitHub operations. Never provide real tokens in examples. Do not expose these API endpoints without an authenticated gateway and rate limits.
 
 Adapters implement backend/services/providers/base_provider.py. The router attempts providers in order; do not add a provider without tests for invalid JSON, network failures and fallback.

@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+
+from backend.core.api_auth import require_api_token
 
 from backend.api.routes.github import router as github_router
 from backend.api.routes.review import router as review_router
@@ -53,6 +55,7 @@ app.include_router(
     review_router,
     prefix=API_PREFIX,
     tags=["Code Review"],
+    dependencies=[Depends(require_api_token)],
 )
 
 
@@ -64,6 +67,7 @@ app.include_router(
     github_router,
     prefix=f"{API_PREFIX}/github",
     tags=["GitHub"],
+    dependencies=[Depends(require_api_token)],
 )
 
 
@@ -75,6 +79,7 @@ app.include_router(
     history_router,
     prefix=API_PREFIX,
     tags=["Review History"],
+    dependencies=[Depends(require_api_token)],
 )
 
 
@@ -86,6 +91,7 @@ app.include_router(
     dashboard_router,
     prefix=API_PREFIX,
     tags=["Dashboard"],
+    dependencies=[Depends(require_api_token)],
 )
 
 
@@ -107,4 +113,5 @@ app.include_router(
     metrics_router,
     prefix="/api/v1",
     tags=["Metrics"],
+    dependencies=[Depends(require_api_token)],
 )
