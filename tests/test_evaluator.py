@@ -504,3 +504,49 @@ def test_competing_findings_match_without_order_bias():
     ):
         assert evaluate(cases, [broad, narrow])["true_positive"] == 2
         assert evaluate(list(reversed(cases)), [narrow, broad])["true_positive"] == 2
+
+
+def test_safe_query_and_simple_loops_are_matched_false_positives():
+    """An unrelated finding and a known false alarm both count as FP, for different reasons."""
+    cases = [
+        make_negative_case(
+            case_id="SAFE-QUERY",
+            file="catalog.py",
+            description="Parameterized lookup binds the product name separately",
+        ),
+        make_negative_case(
+            case_id="SAFE-LOOP",
+            file="catalog.py",
+            category="Performance",
+            description="Single linear loop counts available items",
+        ),
+    ]
+    # Descriptive examples only. The evaluator consumes findings, never executable code.
+    examples = {
+        "SAFE-QUERY": "cursor.execute('SELECT id FROM catalog WHERE name = ?', (name,))",
+        "SAFE-LOOP": "for item in items:\n    available += int(item.in_stock)",
+    }
+    clean = evaluate(cases, [])
+    assert clean["false_negative"] == clean["false_positive"] == 0
+
+    for case in cases:
+        finding = {
+            "file": case["file"],
+            "line": 1,
+            "category": case["category"],
+            "severity": "LOW",
+            "confidence": 90,
+            "comment": case["description"],
+            "code": examples[case["id"]],
+        }
+        result = evaluate(cases, [finding])
+        assert result["true_positive"] == result["false_negative"] == 0
+        assert result["false_positive"] == 1
+        [match] = result["false_positive_findings"]
+        assert match["case_id"] == case["id"]
+        assert match["reason"] == "matched_negative_case"
+
+        other = evaluate(cases, [{**finding, "file": "unrelated.py"}])
+        [unmatched] = other["false_positive_findings"]
+        assert unmatched["reason"] == "unmatched_finding"
+        assert unmatched["case_id"] is None
